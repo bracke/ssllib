@@ -214,6 +214,16 @@ procedure Ssllib_Tools is
       --  dependency project files are. Invoking gnatprove directly finds
       --  ssllib.gpr and then fails on the first `with` in it, which reads as a
       --  proof failure and is not one.
+      --
+      --  Speed: -j0 uses every core (gnatprove defaults to one). Z3 goes
+      --  first: it settles the nonlinear-arithmetic checks CVC5 can spend
+      --  thousands of steps on, and CVC5 still follows for the rest; Alt-Ergo
+      --  stays last, where its fast failures cost nothing.
+      --  --memcached-server=file:<dir> (no server involved) keeps every proved
+      --  result in obj/gnatprove-cache and reuses it on later runs, so after
+      --  an edit only the touched checks are proved again. The path must be
+      --  absolute and the folder must exist.
+      Ada.Directories.Create_Path (Root & "/obj/gnatprove-cache");
       declare
          Arguments : GNAT.OS_Lib.Argument_List :=
            [1 => new String'("--non-interactive"),
@@ -224,7 +234,9 @@ procedure Ssllib_Tools is
             6 => new String'("--level=" & Level),
             7 => new String'("--timeout=" & Timeout),
             8 => new String'("--report=fail"),
-            9 => new String'("-j0")];
+            9 => new String'("-j0"),
+            10 => new String'("--prover=z3,cvc5,altergo"),
+            11 => new String'("--memcached-server=file:" & Root & "/obj/gnatprove-cache")];
          Status : Integer;
       begin
          Status := Processes.Run_Status
